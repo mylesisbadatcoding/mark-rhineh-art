@@ -6,17 +6,18 @@ No build step and no server: everything is static files.
 ## Files
 - `index.html` — the whole site (HTML, CSS, JS), including the inquiry popup.
 - `paintings.json` — the list of paintings shown on the page. **This is where titles, years, sizes live.**
-- `scans/` — drop scanned PDFs here.
-- `images/` — web JPEGs (made automatically from the PDFs).
+- `scans/` — drop scanned PDFs or photos here.
+- `images/` — web JPEGs (made automatically from the files in `scans/`).
 - `CNAME` — tells GitHub Pages the custom domain. Don't delete it.
 - `.github/workflows/convert-scans.yml` and `scripts/convert_scans.py` — the automatic PDF-to-JPEG conversion.
 
-## Add a painting (scanned PDF)
-1. Upload the PDF to the `scans/` folder (GitHub: Add file > Upload files). Name it after the painting, e.g. `Autumn Creek.pdf`. Page 1 is used.
+## Add a painting (PDF or photo)
+1. Upload the file to the `scans/` folder (GitHub: Add file > Upload files). Name it after the painting, e.g. `Autumn Creek.pdf` or `Autumn Creek.jpg`. Accepted: PDF (page 1 is used), JPG, PNG, TIFF, WebP, and HEIC/HEIF (iPhone photos). Phone photos are rotated upright automatically.
 2. The "Convert scans" Action runs by itself (about a minute). It makes a JPEG in `images/` and adds an entry to `paintings.json`.
 3. Open `paintings.json` and fill in year, medium and size for the new entry.
 
-If a PDF is empty or damaged, the Action skips it and says so in its log. Re-upload it.
+If a file is empty or damaged, the Action skips it and says so in its log. Re-upload it.
+Two files with the same name but different types (`dupe.jpg` and `dupe.png`) clash: only the first is converted. Rename one.
 
 ## Change a painting's name, year or size
 Edit `paintings.json`: change `"title"`, `"year"`, `"medium"` or `"size"` for that painting. That is the only place the page reads them from.

@@ -18,7 +18,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: sudo apt-get update && sudo apt-get install -y poppler-utils
-      - run: pip install pillow
+      - run: pip install pillow pillow-heif
       - run: python scripts/convert_scans.py
       - name: Commit results
         run: |
