@@ -143,7 +143,7 @@ function caption(p) {
   return `<span class="title">${esc(p.title)}</span><br>${meta}`;
 }
 
-fetch("paintings.json").then(r => r.json()).then(list => {
+fetch("paintings.json", { cache: "no-cache" }).then(r => r.json()).then(list => {
   LIST = list;
   if (!list.length) { grid.innerHTML = '<p class="empty">New work coming soon.</p>'; return; }
   list.forEach((p, i) => {
@@ -153,7 +153,7 @@ fetch("paintings.json").then(r => r.json()).then(list => {
     f.querySelector("img").addEventListener("click", () => openLb(p));
     grid.appendChild(f);
   });
-}).catch(() => { grid.innerHTML = '<p class="empty">New work coming soon.</p>'; });
+}).catch(err => { console.error("paintings.json problem:", err); grid.innerHTML = '<p class="empty">New work coming soon.</p>'; });
 
 function openLb(p) {
   lb.querySelector("img").src = p.image;
