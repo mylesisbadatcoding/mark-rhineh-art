@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mark Rhinehart — Landscape Paintings</title>
+<meta name="description" content="Landscape oil paintings by Mark Rhinehart. Originals and prints available.">
+<style>
+  :root { --ink:#1a1a1a; --muted:#8a8a8a; --line:#e8e8e8; }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+  body { margin:0; background:#fff; color:var(--ink);
+         font-family:"Helvetica Neue",Helvetica,Arial,sans-serif; font-weight:300; line-height:1.5; }
+  header { text-align:center; padding:96px 24px 64px; }
+  h1 { font-weight:300; font-size:clamp(28px,4vw,40px); letter-spacing:.18em; text-transform:uppercase; margin:0 0 12px; }
+  header p { margin:0; color:var(--muted); font-size:14px; letter-spacing:.08em; }
+  main { max-width:1200px; margin:0 auto; padding:0 32px 96px;
+         display:grid; grid-template-columns:repeat(auto-fill,minmax(320px,1fr)); gap:72px 56px; align-items:end; }
+  figure { margin:0; }
+  figure img { display:block; width:100%; height:auto; cursor:zoom-in; background:#f6f6f6; }
+  figcaption { margin-top:16px; font-size:13px; color:var(--muted); }
+  .title { color:var(--ink); font-style:italic; font-size:14px; }
+  .actions { margin-top:12px; display:flex; gap:20px; }
+  a.inq { font-size:12px; letter-spacing:.1em; text-transform:uppercase; color:var(--ink);
+          text-decoration:none; border-bottom:1px solid var(--ink); padding-bottom:2px; }
+  a.inq:hover { color:var(--muted); border-color:var(--muted); }
+  footer { border-top:1px solid var(--line); text-align:center; padding:48px 24px 64px; font-size:13px; color:var(--muted); }
+  footer a { color:var(--ink); }
+  .empty { grid-column:1/-1; text-align:center; color:var(--muted); }
+  #lb { position:fixed; inset:0; background:#fff; display:none; flex-direction:column; align-items:center;
+        justify-content:center; padding:32px; z-index:10; cursor:zoom-out; }
+  #lb.open { display:flex; }
+  #lb img { max-width:100%; max-height:calc(100vh - 160px); object-fit:contain; }
+  #lb .cap { margin-top:20px; text-align:center; font-size:13px; color:var(--muted); cursor:default; }
+  #lb .actions { justify-content:center; }
+  #lb .x { position:absolute; top:20px; right:28px; font-size:28px; font-weight:200; line-height:1; background:none; border:0; cursor:pointer; color:var(--ink); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Mark Rhinehart</h1>
+  <p>Landscape paintings in oil</p>
+</header>
+
+<main id="grid"></main>
+
+<footer>
+  Originals and prints available. Use <em>Inquire</em> on any painting,
+  or write to <a id="footer-mail" href="#"></a>.
+</footer>
+
+<div id="lb" aria-hidden="true">
+  <button class="x" aria-label="Close">&times;</button>
+  <img alt="">
+  <div class="cap"></div>
+</div>
+
+<script>
+/* ---- Settings: change the email here ---- */
+const EMAIL_USER = "mylesrhinehartdavis";
+const EMAIL_HOST = "gmail.com";
+/* ----------------------------------------- */
+
+const email = EMAIL_USER + "@" + EMAIL_HOST;   // assembled in JS so scrapers don't see it in the HTML
+const grid = document.getElementById("grid");
+const lb = document.getElementById("lb");
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function mailto(p, kind) {
+  const what = kind === "print" ? "a print" : "the original";
+  const subject = `Inquiry: ${p.title} (${kind === "print" ? "Print" : "Original"})`;
+  const body = `Hello Mark,\n\nI'm interested in ${what} of "${p.title}"` +
+               (p.year ? ` (${p.year})` : "") + `.\n\nPlease let me know availability and pricing.\n\nThank you,\n`;
+  return `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+function actions(p) {
+  return `<div class="actions">
+    <a class="inq" href="${mailto(p,"original")}">Inquire · Original</a>
+    <a class="inq" href="${mailto(p,"print")}">Inquire · Print</a></div>`;
+}
+function caption(p) {
+  const meta = [p.year, p.medium, p.size].filter(Boolean).map(esc).join(" · ");
+  return `<span class="title">${esc(p.title)}</span><br>${meta}`;
+}
+
+fetch("paintings.json").then(r => r.json()).then(list => {
+  if (!list.length) { grid.innerHTML = '<p class="empty">New work coming soon.</p>'; return; }
+  list.forEach((p, i) => {
+    const f = document.createElement("figure");
+    f.innerHTML = `<img src="${esc(p.image)}" alt="${esc(p.title)}" loading="${i < 3 ? "eager" : "lazy"}">
+                   <figcaption>${caption(p)}${actions(p)}</figcaption>`;
+    f.querySelector("img").addEventListener("click", () => openLb(p));
+    grid.appendChild(f);
+  });
+}).catch(() => { grid.innerHTML = '<p class="empty">New work coming soon.</p>'; });
+
+function openLb(p) {
+  lb.querySelector("img").src = p.image;
+  lb.querySelector("img").alt = p.title;
+  lb.querySelector(".cap").innerHTML = caption(p) + actions(p);
+  lb.classList.add("open"); lb.setAttribute("aria-hidden","false");
+}
+function closeLb() { lb.classList.remove("open"); lb.setAttribute("aria-hidden","true"); }
+lb.addEventListener("click", e => { if (!e.target.closest(".cap")) closeLb(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeLb(); });
+
+const fm = document.getElementById("footer-mail");
+fm.href = "mailto:" + email; fm.textContent = email;
+</script>
+</body>
+</html>
