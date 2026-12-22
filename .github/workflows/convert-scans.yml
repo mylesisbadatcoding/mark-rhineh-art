@@ -1,0 +1,29 @@
+name: Convert scans
+# Runs automatically whenever a PDF is added to the scans/ folder.
+# Turns each PDF into a web-sized JPEG in images/ and adds it to paintings.json.
+on:
+  push:
+    paths: ["scans/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - run: pip install pillow
+      - run: python scripts/convert_scans.py
+      - name: Commit results
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add images paintings.json
+          git commit -m "Convert scanned paintings" || echo "nothing to commit"
+          git push
