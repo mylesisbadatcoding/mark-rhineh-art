@@ -20,10 +20,14 @@ def main():
         out = os.path.join(ROOT, rel)
         if os.path.exists(out) and os.path.getmtime(out) >= os.path.getmtime(pdf):
             continue  # already converted
-        with tempfile.TemporaryDirectory() as tmp:
-            subprocess.run(["pdftoppm", "-jpeg", "-r", "200", "-f", "1", "-l", "1", "-singlefile", pdf,
-                            os.path.join(tmp, "p")], check=True)
-            img = Image.open(os.path.join(tmp, "p.jpg")).convert("RGB")
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                subprocess.run(["pdftoppm", "-jpeg", "-r", "200", "-f", "1", "-l", "1", "-singlefile", pdf,
+                                os.path.join(tmp, "p")], check=True)
+                img = Image.open(os.path.join(tmp, "p.jpg")).convert("RGB")
+        except Exception as e:
+            print(f"SKIPPED {os.path.basename(pdf)}: not a readable PDF ({e}). Re-upload it.")
+            continue
         img.thumbnail((2000, 2000))
         img.save(out, "JPEG", quality=85, optimize=True)
         print("converted", os.path.basename(pdf), "->", rel, img.size)
