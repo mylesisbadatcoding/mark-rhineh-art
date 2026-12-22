@@ -21,9 +21,32 @@
   figcaption { margin-top:16px; font-size:13px; color:var(--muted); }
   .title { color:var(--ink); font-style:italic; font-size:14px; }
   .actions { margin-top:12px; display:flex; gap:20px; }
-  a.inq { font-size:12px; letter-spacing:.1em; text-transform:uppercase; color:var(--ink);
-          text-decoration:none; border-bottom:1px solid var(--ink); padding-bottom:2px; }
-  a.inq:hover { color:var(--muted); border-color:var(--muted); }
+  .inq { font:inherit; font-size:12px; letter-spacing:.1em; text-transform:uppercase; color:var(--ink);
+         background:none; border:0; border-bottom:1px solid var(--ink); padding:0 0 2px; cursor:pointer; }
+  .inq:hover { color:var(--muted); border-color:var(--muted); }
+  dialog#inq { border:0; padding:40px; width:min(480px,calc(100vw - 32px)); background:#fff; color:var(--ink);
+               box-shadow:0 8px 40px rgba(0,0,0,.18); }
+  dialog#inq::backdrop { background:rgba(255,255,255,.8); }
+  #inq h2 { margin:0 0 4px; font-weight:300; font-size:18px; letter-spacing:.12em; text-transform:uppercase; }
+  #inq .sub { margin:0 0 24px; font-size:13px; color:var(--muted); }
+  #inq label { display:block; font-size:11px; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); margin:16px 0 4px; }
+  #inq input[type=text], #inq input[type=email], #inq textarea {
+      width:100%; font:inherit; font-size:15px; color:var(--ink); background:#fff;
+      border:0; border-bottom:1px solid #ccc; padding:6px 0; border-radius:0; outline:none; }
+  #inq textarea { border:1px solid #ccc; padding:10px; min-height:110px; resize:vertical; }
+  #inq input:focus, #inq textarea:focus { border-color:var(--ink); }
+  #inq input[readonly] { color:var(--muted); }
+  #inq .types { display:flex; gap:24px; margin-top:4px; }
+  #inq .types label { display:flex; gap:8px; align-items:center; margin:0; font-size:13px; letter-spacing:.06em; color:var(--ink); }
+  #inq .row { display:flex; gap:20px; align-items:center; margin-top:28px; }
+  #inq .send { font:inherit; font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:#fff; background:var(--ink);
+               border:0; padding:12px 28px; cursor:pointer; }
+  #inq .send:disabled { opacity:.5; cursor:default; }
+  #inq .cancel { font:inherit; font-size:12px; letter-spacing:.1em; text-transform:uppercase; background:none; border:0; color:var(--muted); cursor:pointer; }
+  #inq .msg { margin-top:16px; font-size:13px; }
+  #inq .msg.err { color:#a33; }
+  #inq .msg a { color:inherit; }
+  #inq .hp { position:absolute; left:-9999px; width:1px; height:1px; opacity:0; }
   footer { border-top:1px solid var(--line); text-align:center; padding:48px 24px 64px; font-size:13px; color:var(--muted); }
   footer a { color:var(--ink); }
   .empty { grid-column:1/-1; text-align:center; color:var(--muted); }
@@ -50,6 +73,37 @@
   or write to <a id="footer-mail" href="#"></a>.
 </footer>
 
+<dialog id="inq">
+  <form id="inq-form" novalidate>
+    <h2>Inquire</h2>
+    <p class="sub">Mark will reply to you by email.</p>
+    <label for="f-painting">Painting</label>
+    <input type="text" id="f-painting" name="painting" readonly>
+    <label>I'm interested in</label>
+    <div class="types">
+      <label><input type="radio" name="type" value="Original"> Original</label>
+      <label><input type="radio" name="type" value="Print"> Print</label>
+    </div>
+    <label for="f-name">Your name</label>
+    <input type="text" id="f-name" name="name" autocomplete="name" required>
+    <label for="f-email">Your email</label>
+    <input type="email" id="f-email" name="email" autocomplete="email" required>
+    <label for="f-msg">Message</label>
+    <textarea id="f-msg" name="message" required placeholder="Questions, size, shipping, pricing…"></textarea>
+    <input type="checkbox" name="botcheck" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <div class="row">
+      <button type="submit" class="send">Send inquiry</button>
+      <button type="button" class="cancel">Cancel</button>
+    </div>
+    <div class="msg" id="inq-msg" role="status"></div>
+  </form>
+  <div id="inq-done" hidden>
+    <h2>Thank you</h2>
+    <p class="sub" id="inq-done-text"></p>
+    <div class="row"><button type="button" class="cancel">Close</button></div>
+  </div>
+</dialog>
+
 <div id="lb" aria-hidden="true">
   <button class="x" aria-label="Close">&times;</button>
   <img alt="">
@@ -59,7 +113,8 @@
 <script>
 /* ---- Settings: change the email here ---- */
 const EMAIL_USER = "mylesrhinehartdavis";
-const EMAIL_HOST = "gmail.com";
+const EMAIL_HOST = "gmail.com";   // only used for the fallback link and footer
+const WEB3FORMS_KEY = "5327dfff-cf1d-42b2-b6c7-5863d3b99bab";   // public key; inquiries are delivered to the address it was created with
 /* ----------------------------------------- */
 
 const email = EMAIL_USER + "@" + EMAIL_HOST;   // assembled in JS so scrapers don't see it in the HTML
@@ -74,10 +129,12 @@ function mailto(p, kind) {
                (p.year ? ` (${p.year})` : "") + `.\n\nPlease let me know availability and pricing.\n\nThank you,\n`;
   return `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
+let LIST = [];
 function actions(p) {
+  const i = LIST.indexOf(p);
   return `<div class="actions">
-    <a class="inq" href="${mailto(p,"original")}">Inquire · Original</a>
-    <a class="inq" href="${mailto(p,"print")}">Inquire · Print</a></div>`;
+    <button type="button" class="inq" data-i="${i}" data-kind="Original">Inquire · Original</button>
+    <button type="button" class="inq" data-i="${i}" data-kind="Print">Inquire · Print</button></div>`;
 }
 function caption(p) {
   const meta = [p.year, p.medium, p.size].filter(Boolean).map(esc).join(" · ");
@@ -85,6 +142,7 @@ function caption(p) {
 }
 
 fetch("paintings.json").then(r => r.json()).then(list => {
+  LIST = list;
   if (!list.length) { grid.innerHTML = '<p class="empty">New work coming soon.</p>'; return; }
   list.forEach((p, i) => {
     const f = document.createElement("figure");
@@ -104,6 +162,66 @@ function openLb(p) {
 function closeLb() { lb.classList.remove("open"); lb.setAttribute("aria-hidden","true"); }
 lb.addEventListener("click", e => { if (!e.target.closest(".cap")) closeLb(); });
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeLb(); });
+
+/* ---- Inquiry popup ---- */
+const dlg = document.getElementById("inq");
+const form = document.getElementById("inq-form");
+const msgEl = document.getElementById("inq-msg");
+const doneEl = document.getElementById("inq-done");
+const E = form.elements;
+const sendBtn = form.querySelector(".send");
+let current = null;
+
+document.addEventListener("click", e => {
+  const b = e.target.closest(".inq");
+  if (!b) return;
+  current = LIST[+b.dataset.i];
+  form.reset();
+  form.hidden = false; doneEl.hidden = true;
+  E.painting.value = current.title + (current.year ? ` (${current.year})` : "");
+  E.type.value = b.dataset.kind;
+  msgEl.textContent = ""; msgEl.className = "msg";
+  sendBtn.disabled = false; sendBtn.textContent = "Send inquiry";
+  dlg.showModal();
+  E.name.focus();
+});
+dlg.querySelectorAll(".cancel").forEach(b => b.addEventListener("click", () => dlg.close()));
+dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
+
+form.addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!form.reportValidity()) return;
+  const type = E.type.value || "Original";
+  sendBtn.disabled = true; sendBtn.textContent = "Sending…";
+  msgEl.textContent = ""; msgEl.className = "msg";
+  const payload = {
+    access_key: WEB3FORMS_KEY,
+    subject: `Inquiry: ${current.title} (${type})`,
+    from_name: "Mark Rhinehart website",
+    name: E.name.value.trim(),
+    email: E.email.value.trim(),
+    painting: E.painting.value,
+    inquiry_type: type,
+    message: E.message.value.trim(),
+    botcheck: E.botcheck.checked
+  };
+  try {
+    const r = await fetch("https://api.web3forms.com/submit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const j = await r.json();
+    if (!r.ok || !j.success) throw new Error(j.message || "Send failed");
+    document.getElementById("inq-done-text").innerHTML =
+      `Your inquiry about <em>${esc(current.title)}</em> was sent. Mark will reply to ${esc(payload.email)}.`;
+    form.hidden = true; doneEl.hidden = false;
+  } catch (err) {
+    msgEl.className = "msg err";
+    msgEl.innerHTML = `Sorry, that didn't send. <a href="${mailto(current, type === "Print" ? "print" : "original")}">Email Mark directly instead</a>.`;
+    sendBtn.disabled = false; sendBtn.textContent = "Send inquiry";
+  }
+});
 
 const fm = document.getElementById("footer-mail");
 fm.href = "mailto:" + email; fm.textContent = email;
